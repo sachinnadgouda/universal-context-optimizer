@@ -1,0 +1,3 @@
+interface:
+  display_name: "Code Context Optimizer"
+  short_description: "Retrieve code and diagnostics with smaller, safer context"

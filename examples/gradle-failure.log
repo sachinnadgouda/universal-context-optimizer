@@ -1,0 +1,6 @@
+> Task :compileJava
+progress
+src/main/java/example/CouponService.java:42: error: cannot find symbol
+  symbol: variable couponId
+FAILURE: Build failed with an exception.
+BUILD FAILED in 3s
