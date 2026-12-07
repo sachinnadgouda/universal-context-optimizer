@@ -32,7 +32,7 @@ func run(args []string) error {
 	metrics := fs.String("metrics", "", "opt-in JSONL metrics file")
 	agent := fs.String("agent", "claude", "hook agent: claude or copilot")
 	mode := fs.String("mode", "observe", "hook mode: observe or enforce")
-	audit := fs.String("audit", "", "copilot audit JSONL path")
+	audit := fs.String("audit", "", "hook audit JSONL path")
 	scope := fs.String("scope", "workspace", "installation scope")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -87,7 +87,7 @@ func run(args []string) error {
 		if *agent != "claude" {
 			return fmt.Errorf("unsupported hook agent %q", *agent)
 		}
-		return claudeHook(e)
+		return hooks.HandleClaude(e, *mode, *audit, os.Stdin, os.Stdout)
 	case "install-hook":
 		if *agent != "copilot" || *scope != "workspace" {
 			return fmt.Errorf("only --agent copilot --scope workspace is supported")
@@ -110,46 +110,4 @@ func run(args []string) error {
 	default:
 		return fmt.Errorf("unknown command %q", cmd)
 	}
-}
-
-// Experimental Claude Code PreToolUse policy. Hook stdout is a decision, not an automatic redirect.
-func claudeHook(e *core.Engine) error {
-	b, err := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
-	if err != nil {
-		return err
-	}
-	var event struct {
-		ToolName  string `json:"tool_name"`
-		ToolInput struct {
-			FilePath string `json:"file_path"`
-			Offset   int    `json:"offset"`
-			Limit    int    `json:"limit"`
-		} `json:"tool_input"`
-	}
-	if err := json.Unmarshal(b, &event); err != nil {
-		return err
-	}
-	req := hooks.GateRequest{Agent: "claude", Tool: event.ToolName, Path: event.ToolInput.FilePath}
-	if event.ToolInput.Offset > 0 {
-		req.StartLine = event.ToolInput.Offset
-		req.HasRange = true
-	}
-	if event.ToolInput.Limit > 0 {
-		if req.StartLine == 0 {
-			req.StartLine = 1
-		}
-		req.EndLine = req.StartLine + event.ToolInput.Limit - 1
-		req.HasRange = true
-	}
-	d := hooks.Evaluate(e, req)
-	if !d.WouldDeny {
-		return nil
-	}
-	return json.NewEncoder(os.Stdout).Encode(map[string]any{
-		"hookSpecificOutput": map[string]any{
-			"hookEventName":            "PreToolUse",
-			"permissionDecision":       "deny",
-			"permissionDecisionReason": d.Reason,
-		},
-	})
 }

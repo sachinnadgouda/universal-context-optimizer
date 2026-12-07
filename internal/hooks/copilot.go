@@ -202,6 +202,6 @@ func audit(e *core.Engine, path, tool string, req GateRequest, d Decision, mode 
 	}
 	defer f.Close()
 	// Avoid logging absolute source paths or raw arguments, which may contain secrets.
-	record := map[string]any{"time": time.Now().UTC().Format(time.RFC3339Nano), "agent": "copilot", "tool_name": tool, "recognized": d.Recognized, "would_deny": d.WouldDeny, "mode": mode, "line_count": d.Lines, "has_range": req.HasRange}
+	record := map[string]any{"time": time.Now().UTC().Format(time.RFC3339Nano), "agent": req.Agent, "tool_name": tool, "recognized": d.Recognized, "would_deny": d.WouldDeny, "mode": mode, "line_count": d.Lines, "has_range": req.HasRange}
 	return json.NewEncoder(f).Encode(record)
 }

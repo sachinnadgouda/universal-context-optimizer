@@ -46,6 +46,9 @@ func TestObserveAndEnforce(t *testing.T) {
 	if strings.Contains(string(b), "Big.java") {
 		t.Fatal("audit exposed path")
 	}
+	if !strings.Contains(string(b), `"agent":"copilot"`) {
+		t.Fatal("audit missing copilot agent")
+	}
 }
 func TestAuditWorkspaceAliasAndOutside(t *testing.T) {
 	base := t.TempDir()

@@ -17,7 +17,7 @@ MCP configuration: register an stdio server with executable `uco` and arguments 
 
 ## Claude Code experimental hook
 
-The `uco hook --root /absolute/workspace` command reads a Claude Code PreToolUse event from stdin. For a `Read` call without a specified limit, it emits a deny decision if the file exceeds 350 lines. Configure it only after confirming the hook schema and tool names in your installed Claude Code version. It is not a redirect and it does not intercept Bash reads. For unknown paths or failures it emits no decision. The hook is **not installed automatically**.
+The `uco hook --agent claude --root /absolute/workspace` command reads a Claude Code PreToolUse event from stdin. It defaults to observe mode, which never denies; use `--mode enforce` to emit a deny decision for an oversized unbounded `Read` or an oversized range on a file exceeding 350 lines. Optionally add `--audit /absolute/workspace/audit.jsonl` to record decisions without raw arguments, paths or source content. Malformed events are logged and ignored in observe mode and reported as errors in enforce mode. Configure it only after confirming the hook schema and tool names in your installed Claude Code version. It is not a redirect and it does not intercept Bash reads. Missing files inside the workspace are left to the native tool; paths failing workspace/security validation are denied in enforce mode. The hook is **not installed automatically**.
 
 ## Security limitations
 
