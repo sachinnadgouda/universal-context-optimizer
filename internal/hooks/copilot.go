@@ -89,11 +89,9 @@ func ParseCopilot(data []byte) (CopilotEvent, GateRequest, error) {
 	if v, ok := args["limit"]; ok {
 		var n int
 		if json.Unmarshal(v, &n) == nil && n > 0 {
-			req.HasRange = true
-			if req.StartLine == 0 {
-				req.StartLine = 1
+			if err := setLimit(&req, n); err != nil {
+				return ev, GateRequest{}, err
 			}
-			req.EndLine = req.StartLine + n - 1
 		}
 	}
 	if v, ok := args["range"]; ok {
@@ -123,10 +121,11 @@ func Evaluate(e *core.Engine, req GateRequest) Decision {
 	}
 	n, err := e.Count(req.Path)
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "uco: unable to count requested file; deferring to native tool: %v\n", err)
 		return Decision{Recognized: true}
 	}
 	d := Decision{Recognized: true, Lines: n}
-	if req.HasRange && req.EndLine >= req.StartLine && req.StartLine > 0 && req.EndLine-req.StartLine+1 <= e.MaxLines {
+	if req.HasRange && req.EndLine >= req.StartLine && req.StartLine > 0 && req.EndLine-req.StartLine < e.MaxLines {
 		return d
 	}
 	if n > e.MaxLines {
@@ -138,19 +137,15 @@ func Evaluate(e *core.Engine, req GateRequest) Decision {
 
 // HandleCopilot prints exactly one JSON object. Observe never denies. The audit excludes raw arguments and source content.
 func HandleCopilot(e *core.Engine, mode string, auditPath string, in io.Reader, out io.Writer) error {
-	if mode != "observe" && mode != "enforce" {
-		return errors.New("mode must be observe or enforce")
-	}
-	data, err := io.ReadAll(io.LimitReader(in, 1<<20+1))
+	data, err := readEvent(mode, in)
 	if err != nil {
 		return err
 	}
-	if len(data) > 1<<20 {
-		return errors.New("hook event too large")
-	}
 	ev, req, err := ParseCopilot(data)
 	if err != nil {
-		_, _ = io.WriteString(out, "{}\n")
+		if _, writeErr := io.WriteString(out, "{}\n"); writeErr != nil {
+			return fmt.Errorf("write copilot hook response: %w", writeErr)
+		}
 		if mode == "observe" {
 			fmt.Fprintf(os.Stderr, "uco: ignoring invalid copilot hook event in observe mode: %v\n", err)
 			return nil
@@ -193,15 +188,23 @@ func audit(e *core.Engine, path, tool string, req GateRequest, d Decision, mode 
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
 		return errors.New("audit file must be inside workspace")
 	}
-	if fi, err := os.Lstat(realAbs); err == nil && (fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular()) {
-		return errors.New("invalid audit file")
+	if fi, err := os.Lstat(realAbs); err == nil {
+		if fi.Mode()&os.ModeSymlink != 0 || !fi.Mode().IsRegular() {
+			return errors.New("invalid audit file")
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect audit file: %w", err)
 	}
 	f, err := os.OpenFile(realAbs, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 	// Avoid logging absolute source paths or raw arguments, which may contain secrets.
 	record := map[string]any{"time": time.Now().UTC().Format(time.RFC3339Nano), "agent": req.Agent, "tool_name": tool, "recognized": d.Recognized, "would_deny": d.WouldDeny, "mode": mode, "line_count": d.Lines, "has_range": req.HasRange}
-	return json.NewEncoder(f).Encode(record)
+	writeErr := json.NewEncoder(f).Encode(record)
+	closeErr := f.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		return fmt.Errorf("write audit record: %w", err)
+	}
+	return nil
 }

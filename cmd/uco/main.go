@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/sachinnadgouda/universal-context-optimizer/internal/core"
-	"github.com/sachinnadgouda/universal-context-optimizer/internal/hooks"
-	"github.com/sachinnadgouda/universal-context-optimizer/internal/mcp"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/sachinnadgouda/universal-context-optimizer/internal/core"
+	"github.com/sachinnadgouda/universal-context-optimizer/internal/hooks"
+	"github.com/sachinnadgouda/universal-context-optimizer/internal/mcp"
 )
 
 func main() {
@@ -38,8 +39,8 @@ func run(args []string) error {
 		return err
 	}
 	if cmd == "help" {
-		fmt.Println("uco v0.2: install-hook | uninstall-hook | serve | read [--start N --end N] PATH | filter (stdin) | hook (stdin; Claude Code experimental) | doctor | help\nAll file access is workspace-bounded. No network, command execution or external delegation.")
-		return nil
+		_, err := fmt.Println("uco v0.2: install-hook | uninstall-hook | serve | read [--start N --end N] PATH | filter (stdin) | hook (stdin; Claude Code experimental) | doctor | help\nAll file access is workspace-bounded. No network, command execution or external delegation.")
+		return err
 	}
 	e, err := core.New(*root, *max)
 	if err != nil {
@@ -60,8 +61,8 @@ func run(args []string) error {
 	case "serve":
 		return mcp.Run(e)
 	case "doctor":
-		fmt.Printf("workspace=%s\nmax_lines=%d\nnetwork=disabled\ndelegation=disabled\nmetrics=%v\n", e.Root, e.MaxLines, e.MetricsPath != "")
-		return nil
+		_, err := fmt.Printf("workspace=%s\nmax_lines=%d\nnetwork=disabled\ndelegation=disabled\nmetrics=%v\n", e.Root, e.MaxLines, e.MetricsPath != "")
+		return err
 	case "read":
 		if fs.NArg() != 1 {
 			return fmt.Errorf("read requires a path")
@@ -100,8 +101,8 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Println("installed:", path)
-		return nil
+		_, err = fmt.Println("installed:", path)
+		return err
 	case "uninstall-hook":
 		if *agent != "copilot" || *scope != "workspace" {
 			return fmt.Errorf("only --agent copilot --scope workspace is supported")

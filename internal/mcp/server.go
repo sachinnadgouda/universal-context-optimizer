@@ -4,9 +4,10 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"github.com/sachinnadgouda/universal-context-optimizer/internal/core"
 	"io"
 	"os"
+
+	"github.com/sachinnadgouda/universal-context-optimizer/internal/core"
 )
 
 type Request struct {
@@ -80,7 +81,10 @@ func (s Server) Handle(req Request) any {
 	}
 }
 func textResult(v any) any {
-	b, _ := json.Marshal(v)
+	b, err := json.Marshal(v)
+	if err != nil {
+		return errResult("failed to encode tool result: " + err.Error())
+	}
 	return map[string]any{"content": []map[string]string{{"type": "text", "text": string(b)}}}
 }
 func errResult(msg string) any {
@@ -92,6 +96,7 @@ func (s Server) Serve(r io.Reader, w io.Writer) error {
 	for scanner.Scan() {
 		var req Request
 		if err := json.Unmarshal(scanner.Bytes(), &req); err != nil {
+			fmt.Fprintf(os.Stderr, "uco: ignoring invalid MCP request: %v\n", err)
 			continue
 		}
 		if req.Method == "notifications/initialized" {

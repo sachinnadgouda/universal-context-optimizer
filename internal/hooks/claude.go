@@ -30,29 +30,16 @@ func ParseClaude(data []byte) (GateRequest, error) {
 		req.StartLine = event.ToolInput.Offset
 		req.HasRange = true
 	}
-	if event.ToolInput.Limit > 0 {
-		if req.StartLine == 0 {
-			req.StartLine = 1
-		}
-		if event.ToolInput.Limit-1 > int(^uint(0)>>1)-req.StartLine {
-			return GateRequest{}, errors.New("read range exceeds maximum integer")
-		}
-		req.EndLine = req.StartLine + (event.ToolInput.Limit - 1)
-		req.HasRange = true
+	if err := setLimit(&req, event.ToolInput.Limit); err != nil {
+		return GateRequest{}, err
 	}
 	return req, nil
 }
 
 func HandleClaude(e *core.Engine, mode string, auditPath string, in io.Reader, out io.Writer) error {
-	if mode != "observe" && mode != "enforce" {
-		return errors.New("mode must be observe or enforce")
-	}
-	data, err := io.ReadAll(io.LimitReader(in, 1<<20+1))
+	data, err := readEvent(mode, in)
 	if err != nil {
 		return err
-	}
-	if len(data) > 1<<20 {
-		return errors.New("hook event too large")
 	}
 	req, err := ParseClaude(data)
 	if err != nil {

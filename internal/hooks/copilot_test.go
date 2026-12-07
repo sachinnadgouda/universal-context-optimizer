@@ -2,6 +2,9 @@ package hooks
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,6 +106,7 @@ func TestMalformedAndUnknown(t *testing.T) {
 	if err := HandleCopilot(e, "observe", "", strings.NewReader(`{"toolName":"view","toolArgs":"{bad"}`), &out); err != nil {
 		t.Fatalf("observe mode should not return error: %v", err)
 	}
+
 	if strings.TrimSpace(out.String()) != "{}" {
 		t.Fatal(out.String())
 	}
@@ -116,5 +120,25 @@ func TestMalformedAndUnknown(t *testing.T) {
 	_, req, _ := ParseCopilot([]byte(`{"toolName":"run","toolArgs":{"command":"cat Big.java"}}`))
 	if Evaluate(e, req).WouldDeny {
 		t.Fatal("unknown tool denied")
+	}
+}
+
+type errorWriter struct{ err error }
+
+func (w errorWriter) Write([]byte) (int, error) { return 0, w.err }
+
+func TestCopilotOverflowAndWriteFailure(t *testing.T) {
+	payload := fmt.Sprintf(`{"toolName":"view","toolArgs":{"offset":%d,"limit":2}}`, math.MaxInt)
+	if _, _, err := ParseCopilot([]byte(payload)); err == nil {
+		t.Fatal("expected overflowing range to be rejected")
+	}
+	e, err := core.New(t.TempDir(), 350)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := errors.New("write failure")
+	err = HandleCopilot(e, "observe", "", strings.NewReader("{"), errorWriter{want})
+	if !errors.Is(err, want) {
+		t.Fatalf("expected write error, got %v", err)
 	}
 }

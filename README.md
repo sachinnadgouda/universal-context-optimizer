@@ -25,7 +25,7 @@ The `uco hook --agent claude --root /absolute/workspace` command reads a Claude 
 - Blocks paths outside workspace, symlink paths and common credential filenames. Redacts simple secret assignment lines. **This is not a complete DLP or TOCTOU-safe filesystem sandbox.** A hostile process with write access to the workspace may race a file-open operation.
 - Do not use this prototype to process hostile repositories or confidential data without further hardening.
 - Filtering is lossy; it does not persist original logs. Retain the original command output separately. Do not rely on filtered output as sole security or debugging evidence.
-- Metrics (opt-in `--metrics`) record only operation, timestamp and returned bytes, not actual model tokens.
+- Metrics (opt-in `--metrics`) record only operation, timestamp and returned bytes, not actual model tokens. Metrics write failures are reported to stderr without failing the operation.
 - No CodeGraph integration or external delegation in v0.1. Run a separately vetted CodeGraph MCP server if needed.
 
 ## Next steps

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -115,11 +115,12 @@ func (e *Engine) Read(path string, start, end int) (Result, error) {
 	if start < 1 {
 		start = 1
 	}
-	if end < start {
-		end = start + e.MaxLines - 1
-	}
-	if end-start+1 > e.MaxLines {
-		end = start + e.MaxLines - 1
+	if end < start || end-start >= e.MaxLines {
+		if e.MaxLines-1 > math.MaxInt-start {
+			end = math.MaxInt
+		} else {
+			end = start + (e.MaxLines - 1)
+		}
 	}
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
@@ -141,7 +142,7 @@ func (e *Engine) Read(path string, start, end int) (Result, error) {
 	if start > total && total > 0 {
 		return Result{}, fmt.Errorf("start line %d exceeds total %d", start, total)
 	}
-	actualEnd := start + len(lines) - 1
+	actualEnd := start - 1 + len(lines)
 	r := Result{Status: "ok", Path: path, Start: start, End: actualEnd, TotalLines: total, Truncated: start > 1 || actualEnd < total, Content: strings.Join(lines, "\n")}
 	e.Record("read", len(r.Content))
 	return r, nil
@@ -209,11 +210,20 @@ func (e *Engine) Record(op string, bytes int) {
 	if e.MetricsPath == "" {
 		return
 	}
+	if err := e.record(op, bytes); err != nil {
+		fmt.Fprintf(os.Stderr, "uco: failed to record metrics: %v\n", err)
+	}
+}
+
+func (e *Engine) record(op string, bytes int) error {
 	f, err := os.OpenFile(e.MetricsPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
-		return
+		return fmt.Errorf("open metrics: %w", err)
 	}
-	defer f.Close()
-	b, _ := json.Marshal(map[string]any{"time": time.Now().UTC().Format(time.RFC3339), "operation": op, "returned_bytes": bytes})
-	_, _ = io.WriteString(f, string(b)+"\n")
+	writeErr := json.NewEncoder(f).Encode(map[string]any{"time": time.Now().UTC().Format(time.RFC3339), "operation": op, "returned_bytes": bytes})
+	closeErr := f.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		return fmt.Errorf("write metrics: %w", err)
+	}
+	return nil
 }
