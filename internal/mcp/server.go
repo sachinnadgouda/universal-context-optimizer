@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"github.com/example/universal-context-optimizer/internal/core"
+	"github.com/sachinnadgouda/universal-context-optimizer/internal/core"
 	"io"
 	"os"
 )

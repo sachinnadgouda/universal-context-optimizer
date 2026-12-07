@@ -1,3 +1,3 @@
-module github.com/example/universal-context-optimizer
+module github.com/sachinnadgouda/universal-context-optimizer
 
 go 1.23

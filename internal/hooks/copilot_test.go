@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/example/universal-context-optimizer/internal/core"
+	"github.com/sachinnadgouda/universal-context-optimizer/internal/core"
 )
 
 func TestToolArgsFormats(t *testing.T) {

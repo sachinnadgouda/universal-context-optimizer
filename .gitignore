@@ -4,6 +4,7 @@ uco.exe
 *.test
 *.out
 coverage.*
+dist/
 
 .github/hooks/uco.json
 .github/hooks/uco-audit.jsonl

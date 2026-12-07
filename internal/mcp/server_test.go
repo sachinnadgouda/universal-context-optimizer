@@ -3,7 +3,7 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/example/universal-context-optimizer/internal/core"
+	"github.com/sachinnadgouda/universal-context-optimizer/internal/core"
 	"strings"
 	"testing"
 )

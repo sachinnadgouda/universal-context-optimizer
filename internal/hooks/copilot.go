@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/example/universal-context-optimizer/internal/core"
+	"github.com/sachinnadgouda/universal-context-optimizer/internal/core"
 )
 
 type CopilotEvent struct {
